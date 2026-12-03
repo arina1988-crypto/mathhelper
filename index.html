@@ -25,7 +25,7 @@ button.secondary{background:#eef1f7;color:#344054}button:disabled{opacity:.45;cu
 .fraction{display:inline-flex;vertical-align:middle;flex-direction:column;text-align:center;line-height:1.05;font-size:.92em;margin:0 .12em}
 .fraction .top{padding:0 .18em .12em;border-bottom:1.4px solid currentColor}.fraction .bottom{padding:.12em .18em 0}
 .mixed{display:inline-flex;align-items:center;gap:2px;vertical-align:middle}
-.step.locked{opacity:.48}.step.locked .controls{pointer-events:none}
+.answer-blank{display:inline-block;width:2.5em;height:1.75em;padding:2px 4px;margin:0 3px;border:2px solid #aeb7c8;border-radius:6px;text-align:center;font-size:.78em;vertical-align:middle;background:#fff}.answer-blank.correct{border-color:var(--green);background:#effaf3}.answer-blank.incorrect{border-color:var(--red);background:#fff1f1}.step{display:none}.step.active{display:block}.hint strong{display:block;margin-bottom:4px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:10px}
 @media(max-width:520px){.card{padding:16px}.problem{font-size:22px}.stephead{align-items:flex-start}}
 </style>
@@ -37,8 +37,17 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px}
 <h2>Выбери упражнение</h2>
 <select id="exercise"><option value="0">Дроби — пример с картинки</option><option value="1">Дроби — тренировочный пример</option></select>
 <div class="problem" id="problem"></div>
-<p class="muted">Вводи ответ в поле под формулой. Если ответ верный — появится ✓ и откроется следующий шаг. Если неверный — появится ✗, попробуй ещё раз.</p>
+<p class="muted">Вводи ответ прямо в маленькое поле внутри формулы. Рамка станет зелёной при верном ответе и красной при ошибке. Следующий шаг откроется автоматически.</p>
 <div class="progress"><div class="bar" id="bar"></div></div><div class="muted" id="progressText">Шаг 1 из 11</div>
+</section>
+<section class="card">
+<h2>Задание с фотографии</h2>
+<label for="photo" class="muted">Загрузить фото или скриншот с примером</label>
+<input id="photo" type="file" accept="image/*" style="display:block;width:100%;margin:10px 0">
+<img id="photoPreview" class="hidden" alt="Предпросмотр загруженного задания" style="max-width:100%;max-height:280px;object-fit:contain;border-radius:10px">
+<p class="muted">Фото можно просмотреть здесь. Автоматическое распознавание математических символов пока не подключено: перепроверь пример и введи его вручную в поле ниже.</p>
+<label for="manualProblem" class="muted">Текст примера</label>
+<input id="manualProblem" placeholder="Например: (1 2/3 × 3/5) : (2 5/6 + 1/3)" style="display:block;width:100%;margin-top:8px">
 </section>
 <section class="card">
 <h2>Решение по шагам</h2><div id="steps"></div>
@@ -77,44 +86,73 @@ const exercises=[
   ["Знаменатель ответа",`${F(1,1)} × ${F(4,7)} = ${F(4,"?")}`,"7","1 × 7 = 7."]
  ]}
 ];
-const $=id=>document.getElementById(id);let current=0,unlocked=0,values=[];
+const $=id=>document.getElementById(id);let current=0,unlocked=0;
 function render(){
- const ex=exercises[current];unlocked=0;values=Array(ex.steps.length).fill("");
+ const ex=exercises[current];unlocked=0;
  $("problem").innerHTML=ex.problem;$("result").textContent="";$("steps").innerHTML="";
  ex.steps.forEach((s,i)=>{
-  const div=document.createElement("div");div.className="step"+(i?" locked":"");div.id=`step-${i}`;
+  const div=document.createElement("div");div.className="step"+(i===0?" active":"");div.id=`step-${i}`;
   const head=document.createElement("div");head.className="stephead";
   const title=document.createElement("span");title.textContent=`Шаг ${i+1}. ${s[0]}`;
-  const status=document.createElement("span");status.className="status";status.id=`status-${i}`;
-  head.append(title,status);
-  const eq=document.createElement("div");eq.className="equation";eq.innerHTML=s[1];
-  const controls=document.createElement("div");controls.className="controls";
-  const row=document.createElement("div");row.className="answerrow";
-  const input=document.createElement("input");input.placeholder="Впиши ответ";input.inputMode="decimal";input.id=`input-${i}`;input.disabled=i!==0;
-  input.addEventListener("input",()=>check(i));
-  row.append(input);
+  head.append(title);
+  const eq=document.createElement("div");eq.className="equation";
+  eq.innerHTML=s[1].replace(/\?/g,`<input class="answer-blank" id="input-${i}" aria-label="Ответ шага ${i+1}" inputmode="numeric" autocomplete="off">`);
   const hintBtn=document.createElement("button");hintBtn.className="secondary";hintBtn.type="button";hintBtn.textContent="Показать подсказку";
-  const hint=document.createElement("div");hint.className="hint hidden";hint.textContent=s[3];
+  const hint=document.createElement("div");hint.className="hint hidden";
+  hint.innerHTML=`<strong>Математически:</strong>${hintFormula(i)}<strong>Словами:</strong>${s[3]}`;
   hintBtn.addEventListener("click",()=>{hint.classList.toggle("hidden");hintBtn.textContent=hint.classList.contains("hidden")?"Показать подсказку":"Скрыть подсказку";});
-  controls.append(row,hintBtn,hint);div.append(head,eq,controls);$("steps").append(div);
+  div.append(head,eq,hintBtn,hint);$("steps").append(div);
+  const input=$(`input-${i}`);input.addEventListener("input",()=>check(i));
  });updateProgress();
 }
+function hintFormula(i){
+ const formulas=[
+  "1 × 3 + 2 = 5",
+  "2 × 6 + 5 = 17",
+  "5 × 3 = 15",
+  "3 × 5 = 15",
+  "15/15 = 1",
+  "1/3 = 2/6 (умножаем верх и низ на 2)",
+  "17/6 + 2/6 = (17 + 2)/6 = 19/6",
+  "1 ÷ 19/6 = 1 × 6/19",
+  "У обратной дроби 19/6 знаменатель становится числителем, а числитель — знаменателем: 6/19",
+  "1 × 6 = 6",
+  "1 × 19 = 19"
+ ];
+ if(current===1){
+  const second=["1 × 2 + 1 = 3","1 × 4 + 1 = 5","3 × 2 = 6","2 × 3 = 6","6/6 = 1","1/2 = 2/4","5/4 + 2/4 = 7/4","1 ÷ 7/4 = 1 × 4/7","Обратная дробь к 7/4 — 4/7","1 × 4 = 4","1 × 7 = 7"];
+  return second[i];
+ }
+ return formulas[i];
+}
 function check(i){
- const input=$(`input-${i}`),v=input.value.trim(),status=$(`status-${i}`);
- values[i]=v;
- if(!v){status.textContent="";status.className="status";return;}
+ const input=$(`input-${i}`),v=input.value.trim();
+ input.classList.remove("correct","incorrect");
+ if(!v)return;
  if(v===exercises[current].steps[i][2]){
-  status.textContent="✓";status.className="status good";input.disabled=true;
-  unlocked=Math.max(unlocked,i+1);
-  if(unlocked<values.length){$(`step-${unlocked}`).classList.remove("locked");$(`input-${unlocked}`).disabled=false;$(`input-${unlocked}`).focus();}
+  input.classList.add("correct");input.disabled=true;
+  unlocked=i+1;
+  if(unlocked<exercises[current].steps.length){
+   $(`step-${unlocked}`).classList.add("active");
+   $(`input-${unlocked}`).focus();
+  }else{
+   $("result").textContent="Отлично! Все шаги решены правильно. Ответ: "+(current===0?"6/19":"4/7");
+  }
   updateProgress();
-  if(unlocked===values.length){$("result").textContent="🎉 Отлично! Все шаги решены правильно. Ответ: "+(current===0?"6/19":"4/7");}
- }else{status.textContent="✗";status.className="status bad";}
+ }else input.classList.add("incorrect");
 }
 function updateProgress(){
- $("bar").style.width=`${unlocked/values.length*100}%`;
- $("progressText").textContent=unlocked===values.length?`Все ${values.length} шагов выполнены`:`Открыт шаг ${unlocked+1} из ${values.length}`;
+ const total=exercises[current].steps.length;
+ $("bar").style.width=`${unlocked/total*100}%`;
+ $("progressText").textContent=unlocked===total?`Все ${total} шагов выполнены`:`Выполнено ${unlocked} из ${total} шагов`;
 }
+$("photo").addEventListener("change",e=>{
+ const file=e.target.files[0];if(!file)return;
+ const reader=new FileReader();reader.onload=()=>{$("photoPreview").src=reader.result;$("photoPreview").classList.remove("hidden");};reader.readAsDataURL(file);
+});
+$("manualProblem").addEventListener("change",e=>{
+ if(e.target.value.trim()){$("problem").textContent=e.target.value.trim();}
+});
 $("exercise").addEventListener("change",e=>{current=Number(e.target.value);render();});
 $("reset").addEventListener("click",render);render();
 </script>
