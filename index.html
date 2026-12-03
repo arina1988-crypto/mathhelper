@@ -34,13 +34,6 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px}
 <header><div class="wrap"><h1>📘 MathHelper</h1><p>Решай математические примеры по шагам — с подсказками и проверкой</p></div></header>
 <main class="wrap">
 <section class="card">
-<h2>Выбери упражнение</h2>
-<select id="exercise"><option value="0">Дроби — пример с картинки</option><option value="1">Дроби — тренировочный пример</option></select>
-<div class="problem" id="problem"></div>
-<p class="muted">Вводи ответ прямо в маленькое поле внутри формулы. Рамка станет зелёной при верном ответе и красной при ошибке. Следующий шаг откроется автоматически.</p>
-<div class="progress"><div class="bar" id="bar"></div></div><div class="muted" id="progressText">Шаг 1 из 11</div>
-</section>
-<section class="card">
 <h2>Задание с фотографии</h2>
 <label for="photo" class="muted">Загрузить фото или скриншот с примером</label>
 <input id="photo" type="file" accept="image/*" style="display:block;width:100%;margin:10px 0">
@@ -48,6 +41,13 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px}
 <p class="muted">Фото можно просмотреть здесь. Автоматическое распознавание математических символов пока не подключено: перепроверь пример и введи его вручную в поле ниже.</p>
 <label for="manualProblem" class="muted">Текст примера</label>
 <input id="manualProblem" placeholder="Например: (1 2/3 × 3/5) : (2 5/6 + 1/3)" style="display:block;width:100%;margin-top:8px">
+</section>
+<section class="card">
+<h2>Выбери упражнение</h2>
+<select id="exercise"><option value="0">Дроби — пример с картинки</option><option value="1">Дроби — тренировочный пример</option></select>
+<div class="problem" id="problem"></div>
+<p class="muted">Вводи ответ прямо в маленькое поле внутри формулы. Рамка станет зелёной при верном ответе и красной при ошибке. Следующий шаг откроется автоматически.</p>
+<div class="progress"><div class="bar" id="bar"></div></div><div class="muted" id="progressText">Шаг 1 из 11</div>
 </section>
 <section class="card">
 <h2>Решение по шагам</h2><div id="steps"></div>
